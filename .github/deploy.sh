@@ -59,12 +59,19 @@ list_changed | xargs -0 -r cp --parents -t "$stage"
 cp database_logs.txt "$stage"   # Written by the workflow, so git does not know its content
 echo "$(find "$stage" -type f | wc -l) files to upload"
 
-{
-  echo "mirror --reverse --transfer-all --no-perms --verbose \"$stage\" \"$remote\""
-  while IFS= read -r -d '' file; do
-    echo "rm -f \"$remote/$file\""
-  done < <(list_deleted)
-} | run_lftp 25m
+upload() {
+  run_lftp 20m <<< "mirror --reverse $1 --no-perms --verbose \"$stage\" \"$remote\""
+}
+
+# After a dropped connection, the server sometimes refuses the file for a while (error 553).
+# The next passes only send the files that are missing or that do not have the right size.
+upload --transfer-all \
+  || { echo 'Some files failed, second pass'; sleep 30; upload --ignore-time; } \
+  || { echo 'Some files failed, last pass'; sleep 60; upload --ignore-time; }
+
+while IFS= read -r -d '' file; do
+  echo "rm -f \"$remote/$file\""
+done < <(list_deleted) | run_lftp 5m
 
 # Last, so that an interrupted deployment is entirely done again
 git rev-parse HEAD > "$stage/$marker"
