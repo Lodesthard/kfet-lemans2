@@ -21,8 +21,7 @@ Le workflow a besoin de ces secrets (*Settings > Secrets and variables > Actions
 | `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` | Section *FTP Details* du compte InfinityFree |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Section *MySQL Databases* du compte InfinityFree |
 
-Deux variables sont facultatives (onglet *Variables*) : `FTP_PROTOCOL` (`ftps` par défaut, ou `ftp`) et `FTP_SERVER_DIR`
-(`htdocs/` par défaut).
+La variable `FTP_SERVER_DIR` (onglet *Variables*) est facultative : c'est le dossier du site, `htdocs/` par défaut.
 
 Les photos ajoutées depuis le site restent sur le serveur : elles ne sont ni dans Git, ni effacées par une mise à jour.
 

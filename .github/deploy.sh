@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Uploads to the server what changed since the last deployed commit, over encrypted FTP.
+# The commit is remembered in a file on the server. Files that are not in git are never touched
+# there, so the photos and backups created by the site are kept.
+#
+# lftp is used because the FTP server of InfinityFree often drops connections: lftp reconnects
+# and tries the file again, where most GitHub actions give up.
+set -euo pipefail
+
+remote="${FTP_SERVER_DIR%/}"
+marker='.deployed-commit'
+stage="$(mktemp -d)"
+script="$(mktemp)"
+
+# Never uploaded
+excluded=(
+  ':(exclude,glob)**/.git*' ':(exclude).github' ':(exclude).claude' ':(exclude)apache' ':(exclude)ssl'
+  ':(exclude)CLAUDE.md' ':(exclude)README.md' ':(exclude)LICENSE' ':(exclude)php.ini'
+  ':(exclude)Dockerfile' ':(exclude)docker-compose.yml' ':(exclude,glob)**/*.sql'
+)
+
+# The password goes through the environment, so that it never appears in a command line
+run_lftp() {
+  {
+    cat <<EOF
+set cmd:fail-exit yes
+set ftp:ssl-force yes
+set ftp:ssl-protect-data yes
+set ssl:verify-certificate yes
+set net:timeout 30
+set net:max-retries 10
+set net:reconnect-interval-base 5
+set net:reconnect-interval-multiplier 1
+open --env-password -u "$FTP_USERNAME" "ftp://$FTP_SERVER"
+EOF
+    cat
+  } > "$script"
+  LFTP_PASSWORD="$FTP_PASSWORD" lftp -f "$script"
+}
+
+deployed="$(run_lftp <<< "cat \"$remote/$marker\"" || true)"
+if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$deployed^{commit}" 2> /dev/null; then
+  echo "Last deployed commit: $deployed"
+  list_changed() { git diff --no-renames --name-only -z --diff-filter=d "$deployed" HEAD -- . "${excluded[@]}"; }
+  list_deleted() { git diff --no-renames --name-only -z --diff-filter=D "$deployed" HEAD -- . "${excluded[@]}"; }
+else
+  echo 'No deployed commit on the server: uploading the whole site'
+  list_changed() { git ls-files -z -- . "${excluded[@]}"; }
+  list_deleted() { :; }
+fi
+
+list_changed | xargs -0 -r cp --parents -t "$stage"
+cp database_logs.txt "$stage"   # Written by the workflow, so git does not know its content
+echo "$(find "$stage" -type f | wc -l) files to upload"
+
+{
+  echo "mirror --reverse --transfer-all --no-perms --verbose \"$stage\" \"$remote\""
+  while IFS= read -r -d '' file; do
+    echo "rm -f \"$remote/$file\""
+  done < <(list_deleted)
+} | run_lftp
+
+# Last, so that an interrupted deployment is entirely done again
+git rev-parse HEAD > "$stage/$marker"
+run_lftp <<< "put -O \"$remote\" \"$stage/$marker\""
+echo 'Deployed'

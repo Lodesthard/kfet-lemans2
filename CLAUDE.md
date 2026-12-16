@@ -10,8 +10,8 @@ Plain PHP 8 + mysqli, jQuery and Bootstrap 4. No framework, Composer, npm or bui
 - Does not run as is from XAMPP's `htdocs/kfet-lemans2`: `lib/connect.php` reads `database_logs.txt` from DOCUMENT_ROOT, and its host `db` only resolves in Docker.
 
 ## Production (InfinityFree)
-- A push on `main` deploys to production: `.github/workflows/deploy.yml` uploads by FTP and writes `database_logs.txt` from the GitHub secrets
-- Files that must not be public go in the `exclude` list of the workflow, and in `.htaccess`
+- A push on `main` deploys to production: `.github/workflows/deploy.yml` uploads the changed files by FTP (`.github/deploy.sh`) and writes `database_logs.txt` from the GitHub secrets
+- Files that must not be public go in the `excluded` list of `.github/deploy.sh`, and in `.htaccess`
 - No SSH, cron or remote MySQL, and PHP cannot write outside `htdocs`
 - `lib/backup.php` dumps the database to `backups/` every 2 weeks, triggered by a visit of `index.php`; admins download it from `administrate_backups.php`
 - Never commit a database dump: the GitHub repository is public

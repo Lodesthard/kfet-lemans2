@@ -11,4 +11,4 @@ RedirectMatch 404 /Dockerfile
 RedirectMatch 404 /docker-compose.yml
 RedirectMatch 404 /php.ini
 RedirectMatch 404 ^/backups/
-RedirectMatch 404 /\.ftp-deploy-sync-state\.json
+RedirectMatch 404 /\.deployed-commit
