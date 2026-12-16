@@ -19,11 +19,13 @@ excluded=(
   ':(exclude)Dockerfile' ':(exclude)docker-compose.yml' ':(exclude,glob)**/*.sql'
 )
 
+# $1 = maximum duration: lftp sometimes never returns. The commands are read from the standard input.
 # The password goes through the environment, so that it never appears in a command line
 run_lftp() {
   {
     cat <<EOF
 set cmd:fail-exit yes
+set cmd:move-background no
 set ftp:ssl-force yes
 set ftp:ssl-protect-data yes
 set ssl:verify-certificate yes
@@ -34,11 +36,15 @@ set net:reconnect-interval-multiplier 1
 open --env-password -u "$FTP_USERNAME" "ftp://$FTP_SERVER"
 EOF
     cat
+    echo 'exit kill'
   } > "$script"
-  LFTP_PASSWORD="$FTP_PASSWORD" lftp -f "$script"
+  LFTP_PASSWORD="$FTP_PASSWORD" timeout "$1" lftp -f "$script" < /dev/null
 }
 
-deployed="$(run_lftp <<< "cat \"$remote/$marker\"" || true)"
+# In a file rather than $(...), which would also wait for anything lftp leaves running
+echo 'Looking for the last deployed commit'
+run_lftp 2m <<< "get \"$remote/$marker\" -o \"$stage.commit\" || echo 'None'" || true
+deployed="$(cat "$stage.commit" 2> /dev/null || true)"
 if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$deployed^{commit}" 2> /dev/null; then
   echo "Last deployed commit: $deployed"
   list_changed() { git diff --no-renames --name-only -z --diff-filter=d "$deployed" HEAD -- . "${excluded[@]}"; }
@@ -58,9 +64,9 @@ echo "$(find "$stage" -type f | wc -l) files to upload"
   while IFS= read -r -d '' file; do
     echo "rm -f \"$remote/$file\""
   done < <(list_deleted)
-} | run_lftp
+} | run_lftp 25m
 
 # Last, so that an interrupted deployment is entirely done again
 git rev-parse HEAD > "$stage/$marker"
-run_lftp <<< "put -O \"$remote\" \"$stage/$marker\""
+run_lftp 2m <<< "put -O \"$remote\" \"$stage/$marker\""
 echo 'Deployed'
