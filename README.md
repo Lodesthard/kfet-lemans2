@@ -11,13 +11,26 @@ Ce site a été réalisé par :
 
 # Mise à jour du site
 
-Pour mettre à jour le site une fois les modifications effectuées et push sur Github, il faut clone le repository et
-modifier les permissions :
+Le site est hébergé sur InfinityFree. Chaque commit sur la branche `main` le met à jour automatiquement, grâce au
+workflow `.github/workflows/deploy.yml`. Le résultat est visible dans l'onglet *Actions* de GitHub.
 
-```bash
-sudo chown -R www-data kfet-lemans/
-sudo chmod -R 777 kfet-lemans/
-```
+Le workflow a besoin de ces secrets (*Settings > Secrets and variables > Actions*) :
+
+| Secret | Valeur |
+| --- | --- |
+| `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` | Section *FTP Details* du compte InfinityFree |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Section *MySQL Databases* du compte InfinityFree |
+
+Deux variables sont facultatives (onglet *Variables*) : `FTP_PROTOCOL` (`ftps` par défaut, ou `ftp`) et `FTP_SERVER_DIR`
+(`htdocs/` par défaut).
+
+Les photos ajoutées depuis le site restent sur le serveur : elles ne sont ni dans Git, ni effacées par une mise à jour.
+
+# Sauvegardes
+
+Le site sauvegarde la base de données toutes les 2 semaines, à l'ouverture de la page d'accueil, et garde les 12 dernières
+sauvegardes. Les admins les téléchargent depuis le menu *Sauvegardes*. Pour en restaurer une, importer le fichier `.sql.gz`
+dans phpMyAdmin : **les données actuelles sont alors remplacées**.
 
 # Plugins et *toolkits* utilisés
 

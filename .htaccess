@@ -1,5 +1,5 @@
-<FilesMatch "database_logs.php">
-	Deny from all
+<FilesMatch "^database_logs\.txt$">
+	Require all denied
 </FilesMatch>
 
 # empêcher le repertoire .git d'être servi par Apache
@@ -10,3 +10,5 @@ RedirectMatch 404 /apache
 RedirectMatch 404 /Dockerfile
 RedirectMatch 404 /docker-compose.yml
 RedirectMatch 404 /php.ini
+RedirectMatch 404 ^/backups/
+RedirectMatch 404 /\.ftp-deploy-sync-state\.json

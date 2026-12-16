@@ -1,5 +1,8 @@
 <?php
 
+// The orders in the database are dated in UTC, whatever the timezone of the host
+date_default_timezone_set('UTC');
+
 function readDatabaseInformations() {
 	$LOGFILE_NAME = $_SERVER['DOCUMENT_ROOT'] . '/database_logs.txt';
 

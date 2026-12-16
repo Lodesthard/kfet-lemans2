@@ -19,7 +19,7 @@
         $filenameToRemove = $data[0]['image'];
 
         // Remove the image
-        removeFile('/var/www/html/res/images/products/', $filenameToRemove);
+        removeFile(IMAGES_PATH . 'products/', $filenameToRemove);
 
         // Delete from the database
         if($mysqli->query('DELETE FROM products WHERE id=' . htmlspecialchars($_GET['id']))) {

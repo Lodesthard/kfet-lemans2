@@ -3,7 +3,7 @@
     session_start();
 
     require_once('redirect.php');
-    auth_level(2);
+    auth_level(1);
     
     // Include the database connection file from absolute path
     require_once('connect.php');
@@ -77,10 +77,10 @@
         }
     }
 
-    if(($emptyFieldsError || $databaseError || $noUserError) && !empty($username)) {
+    if(!$operationSuccess) {
         header('Location: ../recharge_account.php?update_amount_status=error');
     } else {
-        header('Location: ../recharge_account.php?update_amount_status=success&username=' . $username);
+        header('Location: ../recharge_account.php?update_amount_status=success&username=' . urlencode($username));
     }
 
 ?>

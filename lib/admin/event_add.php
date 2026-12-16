@@ -21,13 +21,11 @@
         $errorMessage = 'Unable to connect to the database';
     }
 
-    var_dump($_POST);
-    
     if(isset($_POST['name'], $_FILES['image'])) {
             
         // Add the image
         $extansion = getFileExtansion($_FILES['image']['name']);
-        saveFile('../../res/images/events/', $_FILES['image'], $_POST['name'] . '.' . $extansion);
+        saveFile(IMAGES_PATH . 'events/', $_FILES['image'], $_POST['name'] . '.' . $extansion);
 
         $imgName =  $_POST['name'] . '.' . $extansion;
         $query = 'INSERT INTO events (name, image) VALUES (?, ?)';

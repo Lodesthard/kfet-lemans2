@@ -8,6 +8,7 @@
     $databaseError = false;
 
     require_once('../connect.php');
+    require_once('../file.php');
 
     $mysqli = connectToDatabase();
 
@@ -18,7 +19,7 @@
             $photoName = $result->fetch_assoc()['photo'];
             $result->close();
 
-            unlink('/var/www/html/res/images/baristas/' . $photoName);
+            removeFile(IMAGES_PATH . 'baristas/', $photoName);
         }
 
         // Change the authorization level to 0

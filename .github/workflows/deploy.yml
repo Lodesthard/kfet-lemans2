@@ -1,0 +1,68 @@
+name: Deploy to InfinityFree
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two uploads at the same time would corrupt the state file of the FTP action
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check the PHP syntax
+        run: find . -name '*.php' -not -path './plugins/*' -print0 | xargs -0 -n1 php -l
+
+      # Replaces the file of the Docker setup, which is the one in the repository
+      - name: Write the database credentials
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+        run: |
+          for name in DB_HOST DB_USER DB_PASSWORD DB_NAME; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is missing"
+              exit 1
+            fi
+          done
+          printf 'HOST=%s\nUSER=%s\nPASS=%s\nNAME=%s\n' "$DB_HOST" "$DB_USER" "$DB_PASSWORD" "$DB_NAME" > database_logs.txt
+
+      # Only touches the files that it uploaded itself: photos and backups created by the site are kept.
+      # Pinned to a commit (v4.4.0) because this action receives the FTP password.
+      - name: Upload the site
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          server-dir: ${{ vars.FTP_SERVER_DIR || 'htdocs/' }}
+          timeout: 120000
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .claude/**
+            .remember/**
+            graphify-out/**
+            apache/**
+            ssl/**
+            CLAUDE.md
+            README.md
+            LICENSE
+            Dockerfile
+            docker-compose.yml
+            php.ini
+            **/*.sql
+            **/*.sql.gz

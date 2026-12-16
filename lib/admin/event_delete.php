@@ -16,10 +16,10 @@ if(isset($_GET['id']) && !empty($_GET['id'])) {
 
     // Get the name of the image
     $data = select($mysqli, 'events', array('image'), $_GET['id']);
-    $filenameToRemove = $data[0]['image'] . '.' . getFileExtansion($_FILES['file']['name']);
+    $filenameToRemove = $data[0]['image'];
 
     // Remove the image
-    removeFile('images/products/', $filenameToRemove);
+    removeFile(IMAGES_PATH . 'events/', $filenameToRemove);
 
     // Delete from the database
     if($mysqli->query('DELETE FROM events WHERE id=' . htmlspecialchars($_GET['id']))) {

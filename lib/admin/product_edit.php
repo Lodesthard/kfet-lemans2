@@ -35,13 +35,13 @@
 
         // Remove it
         try {
-            removeFile('/var/www/html/res/images/products/', $filenameToRemove);
+            removeFile(IMAGES_PATH . 'products/', $filenameToRemove);
         } catch(Exception $e) {
             $warningMessage = $e->getMessage();
         }
         
         // Save the file to the directory
-        if(!saveFile('/var/www/html/res/images/products/', $_FILES['file'], $filenameToSet)) {
+        if(!saveFile(IMAGES_PATH . 'products/', $_FILES['file'], $filenameToSet)) {
             $fileError = true;
             $errorMessage = 'Unable to move the file';
         } else {

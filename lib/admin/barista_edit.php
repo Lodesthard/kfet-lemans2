@@ -40,13 +40,13 @@
 
         // Remove it
         try {
-            removeFile('/var/www/html/images/baristas/', $filenameToRemove);
+            removeFile(IMAGES_PATH . 'baristas/', $filenameToRemove);
         } catch(Exception $e) {
             $warningMessage = $e->getMessage();
         }
         
         // Save the file to the directory
-        if(!saveFile('/var/www/html/images/baristas/', $_FILES['file'], $filenameToSet)) {
+        if(!saveFile(IMAGES_PATH . 'baristas/', $_FILES['file'], $filenameToSet)) {
             $fileError = true;
             $errorMessage = 'Unable to move the file';
         } else {

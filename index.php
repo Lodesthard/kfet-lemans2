@@ -1,9 +1,6 @@
 <?php
 	session_start();
 
-	ini_set('display_errors', 1);
-    error_reporting(E_ALL);
-
 	require_once('lib/redirect.php');
 	auth_level(0);
 
@@ -330,8 +327,13 @@
         'database_error_5' : 'Il y a eu un problème avec la base de donnée ... (5)',
         'database_error_6' : 'Il y a eu un problème avec la base de donnée ... (6)',
         'not_enough_money' : 'Il semble que vous soyez trop pauvre ! Demandez à un.e barista de vous rajouter de l\'argent.',
+        'invalid' : 'La commande contient un produit ou une quantité invalide ...',
         'empty_order' : 'Vous venez vraiment de passer une commande avec rien ?!! --\''
     })
 </script>
 </body>
 </html>
+<?php
+	require_once('lib/backup.php');
+	backupIfDue();
+?>

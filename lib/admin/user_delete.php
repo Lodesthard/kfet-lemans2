@@ -7,6 +7,7 @@
     $databaseError = false;
 
     require_once('../connect.php');
+    require_once('../file.php');
 
     $mysqli = connectToDatabase();
 
@@ -22,10 +23,10 @@
         // Remove the img from the barista folder
         $req = 'SELECT photo FROM baristas WHERE user_id = ' .htmlspecialchars($_GET['id']);
         if($result = $mysqli->query($req)) {
-            $photoName = $result->fetch_assoc()['photo'];
+            $photoName = $result->fetch_assoc()['photo'] ?? '';
             $result->close();
 
-            unlink('/var/www/html/res/images/baristas/' . $photoName);
+            removeFile(IMAGES_PATH . 'baristas/', $photoName);
         }
 
         // Delete the barista if it exists

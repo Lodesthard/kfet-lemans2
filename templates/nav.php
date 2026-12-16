@@ -36,6 +36,7 @@
       <a href="administrate_baristas.php"><li>Baristas</li></a>
       <a href="#" class="unclickable"><li>Statistiques</li></a>
       <a href="administrate_events.php"><li>Évévenements</li></a>
+      <a href="administrate_backups.php"><li>Sauvegardes</li></a>
   <?php }
   }
 ?>

@@ -1,2 +1,12 @@
 .phpintel
 .idea
+.remember/
+graphify-out/
+ssl/
+
+# Database dumps contain personal data
+*.sql
+*.sql.gz
+!/kfet.sql
+/backups/*
+!/backups/.htaccess

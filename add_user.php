@@ -41,7 +41,7 @@
 			</form>
 		</div>
 	</section>
-	<script src="js/status_message"></script>
+	<script src="js/status_message.js"></script>
     <script type="text/javascript">
          addStatusMessage('add', {
             'success' : 'L\'utilisateurice a bien été ajouté.e !',

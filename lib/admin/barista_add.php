@@ -37,12 +37,10 @@
             $stmt->close();
 
             // Add the image
-            saveFile('/var/www/html/res/images/baristas/', $_FILES['photo'], $username);
             $extansion = getFileExtansion($_FILES['photo']['name']);
-
-            var_dump($_POST['class']);
-
             $imgName =  $username . '.' . $extansion;
+            saveFile(IMAGES_PATH . 'baristas/', $_FILES['photo'], $imgName);
+
             $query = 'INSERT INTO baristas (user_id, class, photo) VALUES (?, ?, ?)';
             if($stmt = $mysqli->prepare($query)) {  
                 $stmt->bind_param('iss', $user_id, $_POST['class'], $imgName);
