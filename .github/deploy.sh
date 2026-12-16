@@ -59,15 +59,29 @@ list_changed | xargs -0 -r cp --parents -t "$stage"
 cp database_logs.txt "$stage"   # Written by the workflow, so git does not know its content
 echo "$(find "$stage" -type f | wc -l) files to upload"
 
-upload() {
-  run_lftp 20m <<< "mirror --reverse $1 --no-perms --verbose \"$stage\" \"$remote\""
-}
+# The server seems to rewrite the images that it receives, so their size changes. Meanwhile they are
+# locked: when the connection drops, sending one again fails with the error 553. So wait, then send
+# only the files that were refused. Comparing the sizes would send every image again.
+log="$(mktemp)"
+for pass in 1 2 3 4 5; do
+  echo "Pass $pass: $(find "$stage" -type f | wc -l) files"
+  if run_lftp 20m <<< "mirror --reverse --transfer-all --no-perms --verbose \"$stage\" \"$remote\"" 2>&1 | tee "$log"; then
+    break
+  elif [ "$pass" = 5 ]; then
+    echo '::error::Some files could not be uploaded'
+    exit 1
+  fi
 
-# After a dropped connection, the server sometimes refuses the file for a while (error 553).
-# The next passes only send the files that are missing or that do not have the right size.
-upload --transfer-all \
-  || { echo 'Some files failed, second pass'; sleep 30; upload --ignore-time; } \
-  || { echo 'Some files failed, last pass'; sleep 60; upload --ignore-time; }
+  # mirror: Access failed: 553 ... Permission denied (name of the file)
+  refused="$(sed -nE 's/^mirror: [^(]*\((.*)\)$/\1/p' "$log")"
+  if [ -n "$refused" ]; then
+    while IFS= read -r -d '' file; do
+      grep -qxF -- "$(basename "$file")" <<< "$refused" || rm -- "$file"
+    done < <(find "$stage" -type f -print0)
+    find "$stage" -mindepth 1 -type d -empty -delete
+  fi
+  sleep 60
+done
 
 while IFS= read -r -d '' file; do
   echo "rm -f \"$remote/$file\""
