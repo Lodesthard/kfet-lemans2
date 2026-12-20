@@ -109,7 +109,7 @@
 		}
 	?>
 
-	<script src="js/status_message.js"></script>
+	<script src="<?php echo asset('js/status_message.js'); ?>"></script>
 	<script type="text/javascript">
 		addStatusMessage('modify_password', {
 			'success' : 'Votre mot de passe a été modifié avec succès !',

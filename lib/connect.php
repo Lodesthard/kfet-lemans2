@@ -3,61 +3,65 @@
 // The orders in the database are dated in UTC, whatever the timezone of the host
 date_default_timezone_set('UTC');
 
-function readDatabaseInformations() {
-	$LOGFILE_NAME = $_SERVER['DOCUMENT_ROOT'] . '/database_logs.txt';
+/**
+ * Reads database_logs.txt, at the root of the site: one "KEY value" or "KEY=value" per line, # for comments.
+ * Besides the database (HOST, USER, PASS, NAME), it holds the mail settings (SMTP_*, MAIL_TO).
+ */
+function readConfig() {
+	static $config = null;
+	if($config !== null) return $config;
 
-	if($file = fopen($LOGFILE_NAME, 'r')) {
-		while(!feof($file)) {
-			$line = fgets($file);
-			$keyword = substr($line, 0, 4);
-			$value = substr($line, 5);
-			$value = preg_replace( "/\r|\n/", "", $value);	// Remove new line chars
-
-			switch ($keyword) {
-				case 'HOST':
-					$HOST = $value;
-					break;
-
-				case 'USER':
-					$USER = $value;
-					break;
-
-				case 'PASS':
-					$PASS = $value;
-					break;
-
-				case 'NAME':
-					$NAME = $value;
-					break;
-			}
+	$config = [];
+	$lines = @file(dirname(__DIR__) . '/database_logs.txt', FILE_IGNORE_NEW_LINES);
+	foreach($lines ?: [] as $line) {
+		if(preg_match('/^([A-Z_]+)[=\s](.*)$/', rtrim($line, "\r\n"), $matches)) {
+			$config[$matches[1]] = $matches[2];
 		}
-
-		fclose($file);
-	} else {
-		return NULL;
 	}
 
+	return $config;
+}
+
+function readDatabaseInformations() {
+	$config = readConfig();
+	if(!isset($config['HOST'], $config['USER'], $config['PASS'], $config['NAME'])) return NULL;
+
 	return [
-		'HOST' => $HOST,
-		'USER' => $USER,
-		'PASS' => $PASS,
-		'NAME' => $NAME
+		'HOST' => $config['HOST'],
+		'USER' => $config['USER'],
+		'PASS' => $config['PASS'],
+		'NAME' => $config['NAME']
 	];
 }
 
-function connectToDatabase() {
-	// Connection info.
+/**
+ * Opens a connection, without anything else. Throws if the database cannot be reached.
+ */
+function openDatabaseConnection() {
 	$INFOS = readDatabaseInformations();
+	if($INFOS === NULL) throw new mysqli_sql_exception('database_logs.txt is missing or incomplete');
 
-	// Try and connect using the info above.
-	$connection = mysqli_connect($INFOS['HOST'], $INFOS['USER'], $INFOS['PASS'], $INFOS['NAME']);
-	if ( mysqli_connect_errno() ) {
-		// If there is an error with the connection, stop the script and display the error.
-		echo 'Failed to connect to MySQL: ' . mysqli_connect_error();
+	$connection = @new mysqli($INFOS['HOST'], $INFOS['USER'], $INFOS['PASS'], $INFOS['NAME']);
+	// When a script turned off the exceptions of mysqli
+	if($connection->connect_errno) throw new mysqli_sql_exception($connection->connect_error, $connection->connect_errno);
+	$connection->set_charset('utf8');
+
+	return $connection;
+}
+
+function connectToDatabase() {
+	try {
+		$connection = openDatabaseConnection();
+	} catch(mysqli_sql_exception $e) {
+		error_log('Database: ' . $e->getMessage());
+		http_response_code(503);
+		echo 'La base de données ne répond pas, réessaie dans un instant.';
 		die;
 	}
 
-	$connection->set_charset('utf8');
+	// Brings the tables in line with kfet.sql when the file changed. Costs a file stat otherwise.
+	require_once(__DIR__ . '/schema.php');
+	updateSchemaIfNeeded();
 
 	return $connection;
 }

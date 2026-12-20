@@ -29,7 +29,7 @@
 				<h1 id="title"></h1>
 
                 <div class="mr-2 float-right">
-                    <a href="activate.php">Première connexion?</a>
+                    <a href="activate.php">Première connexion ou mot de passe réinitialisé ?</a>
                 </div
 
                 <div>
@@ -51,7 +51,7 @@
 		</section>
 	</body>
 
-<script src="js/status_message.js"></script>
+<script src="<?php echo asset('js/status_message.js'); ?>"></script>
 <script type="text/javascript">
 	var i = 0;
 	var txt = "Bienvenue !";

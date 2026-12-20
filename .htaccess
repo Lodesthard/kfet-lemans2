@@ -12,3 +12,36 @@ RedirectMatch 404 /docker-compose.yml
 RedirectMatch 404 /php.ini
 RedirectMatch 404 ^/backups/
 RedirectMatch 404 /\.deployed-commit
+
+# --- Speed, for the bad connection of the Kfet ---
+# Each block only applies if the host has the module, so a missing module never breaks the site.
+
+# Compress the text files: about 4 times less to download
+<IfModule mod_deflate.c>
+	AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/x-javascript application/json image/svg+xml
+</IfModule>
+
+# The pages link CSS, JS and images with ?v=<date of the file> (asset() in lib/asset.php): when a file changes,
+# its URL changes. So the browser can keep them without asking the server again, saving one round trip per file.
+<IfModule mod_expires.c>
+	ExpiresActive On
+	ExpiresByType text/css "access plus 1 year"
+	ExpiresByType text/javascript "access plus 1 year"
+	ExpiresByType application/javascript "access plus 1 year"
+	ExpiresByType application/x-javascript "access plus 1 year"
+	ExpiresByType font/woff2 "access plus 1 year"
+	ExpiresByType application/font-woff2 "access plus 1 year"
+	# Some pictures are linked without version (photos of the team ...): a shorter delay
+	ExpiresByType image/jpeg "access plus 7 days"
+	ExpiresByType image/png "access plus 7 days"
+	ExpiresByType image/webp "access plus 7 days"
+	ExpiresByType image/gif "access plus 7 days"
+	ExpiresByType image/svg+xml "access plus 7 days"
+	ExpiresByType image/x-icon "access plus 30 days"
+	ExpiresByType image/vnd.microsoft.icon "access plus 30 days"
+</IfModule>
+
+<IfModule mod_mime.c>
+	AddType image/webp .webp
+	AddType font/woff2 .woff2
+</IfModule>

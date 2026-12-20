@@ -1,3 +1,9 @@
+/* The sections of the shop are shown by js/linked_sections.js. Hidden from the start, so that
+   their pictures, which load lazily, are not downloaded with the home page */
+.linked-section:not(.default-linked-section) {
+    display: none;
+}
+
 /* 
 * Home CSS
 * ----------------------------------------------------------------------------
@@ -313,11 +319,29 @@
     display: none;
 }
 
-.shoping-cart .fa-layers {
-    display: inline-block;
+.shoping-cart .icon-inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
 }
 
-.shoping-cart .icon .fa-layers-counter{
+/* The order is being sent */
+.shoping-cart .icon-check.busy {
+    opacity: 0.6;
+    animation: busy-pulse 1s ease-in-out infinite alternate;
+    cursor: progress;
+}
+
+@keyframes busy-pulse {
+    to { transform: scale(0.9); }
+}
+
+.shoping-cart .icon .cart-counter{
+    color: white;
+    text-align: center;
+    line-height: 30px;
     position: fixed;
     right: 0;
     bottom: 0;
@@ -354,7 +378,8 @@
     user-select: none;
 }
 
-.return-button i{
+.return-button .svg-icon{
+    box-sizing: content-box;
     display: inline-block;
     vertical-align: middle;
     padding-left: 10px;

@@ -13,7 +13,7 @@
 
     <title>Voir mes commandes</title>
 
-    <link rel="stylesheet" type="text/css" href="css/administrate.css">
+    <link rel="stylesheet" type="text/css" href="<?php echo asset('css/administrate.css'); ?>">
 </head>
 <body>
 
@@ -32,81 +32,15 @@
     // Connect to the database
     if(!$mysqli = connectToDatabase()) exit();
 
-    $req = 'SELECT * FROM orders WHERE user_id = ' . $_SESSION['id'] . ' ORDER BY datetime DESC LIMIT 50';
-    $result = $mysqli->query($req);
+    require_once('lib/orders.php');
 
-    if(!$result) {
-        echo '<small class="text-danger">Error : '. $mysqli->error .'</small>';
-        exit();
-    }
-
-    // Create a number formater for all the prices
-    //$fmt = new NumberFormatter( 'fr_FR', NumberFormatter::CURRENCY);
-
-    while($order_row = $result->fetch_array()) {
-        $order_id = $order_row['id'];
-        $datetime = $order_row['datetime'];
-        $user_id = $order_row['user_id'];
-
-        // Get the name of the user
-        $name = 'Inconnu.e';
-        $name_query_result = $mysqli->query('SELECT username FROM users WHERE id=' . $user_id);
-        if(!$name_query_result) {
-            echo '<small class="text-danger">Error : '. $mysqli->error .'</small>';
-        } else {
-            $name = $name_query_result->fetch_array()['username'];
-        }
-
-        // Set a time message depending on the interval
-        $date_message = '';
-        $time_delta = date_diff(new DateTime($datetime), new DateTime(date('Y-m-d H:i:s')), true);
-
-        if($time_delta->d > 1) {
-            $date_message = 'Il y a ' . $time_delta->d . ' jours';
-        } else if($time_delta->d == 1) {
-            $date_message = 'Il y a ' . $time_delta->d . ' jour';
-        } else if($time_delta->d == 0 && $time_delta->h == 1) {
-            $date_message = 'Il y a ' . $time_delta->h . ' heure'; 
-        } else if($time_delta->d == 0 && $time_delta->h > 0) {
-            $date_message = 'Il y a ' . $time_delta->h . ' heures'; 
-        } else if($time_delta->h == 0 && $time_delta->i == 1) {
-            $date_message = 'Il y a ' . $time_delta->i . ' minute';
-        } else if($time_delta->h == 0 && $time_delta->i == 1) {
-            $date_message = 'Il y a ' . $time_delta->i . ' minute';
-        } else if($time_delta->h == 0 && $time_delta->i != 0) {
-            $date_message = 'Il y a ' . $time_delta->i . ' minutes';
-        } else if($time_delta->i == 0) {
-            $date_message = 'Il y a quelques secondes';
-        }
-
-        
-
-        // Get all products form this order
-        $req = 'SELECT name, price, bdlc_price, quantity FROM item_orders o INNER JOIN products p ON o.product_id = p.id WHERE order_id=' . $order_id;
-        $item_order_query_result = $mysqli->query($req);
-        if(!$item_order_query_result) {
-            echo '<small class="text-danger">Error : '. $mysqli->error .'</small>';
-            continue;
-        }
-
-        $product_rows = [];
-        $total_price = 0;
-
-        while($product_row = $item_order_query_result->fetch_array())
-        {
-            // Calculate the total price
-            $actualPrice = ($_SESSION['bdlc_member']) ? $product_row['bdlc_price'] : $product_row['price'];
-            $total = $actualPrice * $product_row['quantity'];
-            $total_price += $total;
-
-            // Store it in an array
-            $product_rows[] = array(
-                'name' => $product_row['name'],
-                'price' => $actualPrice,
-                'total' => $total,
-                'quantity' => $product_row['quantity']
-            );
-        }
+    // 2 queries for the 50 orders, instead of 2 per order
+    foreach(fetchOrders($mysqli, $_SESSION['id']) as $order) {
+        $order_id = (int) $order['id'];
+        $name = htmlspecialchars($order['username'] ?? 'Inconnu.e');
+        $date_message = timeAgo($order['datetime']);
+        $total_price = $order['total'];
+        $product_rows = $order['items'];
 
         // Display the head of the order
 ?>
@@ -135,7 +69,7 @@
         // Add each products
 ?>
                             <tr>
-                                <td><?php echo $row['name']; ?></td>
+                                <td><?php echo htmlspecialchars($row['name']); ?></td>
                                 <td><?php echo $row['quantity']; ?></td>
                                 <td><?php echo number_format($row['price'], 2); ?> €</td>
                                 <td><?php echo number_format($row['total'], 2); ?> €</td>

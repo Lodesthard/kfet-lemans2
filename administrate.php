@@ -13,7 +13,7 @@
 ?>
 	<title>Kfet - Administration</title>
 
-	<link rel="stylesheet" type="text/css" href="css/administrate.css">	
+	<link rel="stylesheet" type="text/css" href="<?php echo asset('css/administrate.css'); ?>">	
 
 </head>
 <body>

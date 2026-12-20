@@ -13,7 +13,7 @@
 	<title>Kfet - Mon Compte</title>
 	
 	<?php include "templates/head.php"; ?>
-	<link rel="stylesheet" type="text/css" href="css/profile.css" />
+	<link rel="stylesheet" type="text/css" href="<?php echo asset('css/profile.css'); ?>" />
 </head>
 <body>
 	<?php include "templates/nav.php";?>

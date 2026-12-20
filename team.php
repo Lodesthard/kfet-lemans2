@@ -12,7 +12,7 @@
     <title>Kfet - L'équipe</title>
 
     <?php include "templates/head.php"; ?>
-    <link rel="stylesheet" type="text/css" href="css/team.css" />
+    <link rel="stylesheet" type="text/css" href="<?php echo asset('css/team.css'); ?>" />
 </head>
 <body>
     <?php include "templates/nav.php";?>

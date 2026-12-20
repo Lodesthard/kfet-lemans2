@@ -3,15 +3,18 @@
 /*
  * Backups of the database, made by the site itself: InfinityFree has no cron job, no mysqldump,
  * and refuses MySQL connections from outside. backupIfDue() is called at the end of the home page,
- * so the first visit after the delay creates the backup. No visit = no backup.
+ * so the first visit after the delay creates the backup, then emails it (lib/mail.php). No visit = no backup.
  */
 
 require_once(__DIR__ . '/connect.php');
+require_once(__DIR__ . '/mail.php');
 
 define('BACKUP_PATH', dirname(__DIR__) . '/backups/');
-define('BACKUP_INTERVAL', 14 * 86400);      // 2 weeks
+define('BACKUP_INTERVAL', 7 * 86400);       // Every week
 define('BACKUP_RETRY_DELAY', 3600);         // After a failure, do not try again on every page load
-define('BACKUP_KEPT', 12);                  // About 6 months
+define('BACKUP_KEPT', 26);                  // About 6 months
+define('BACKUP_MAIL_STATE', BACKUP_PATH . 'mail.state');
+define('BACKUP_MAIL_MAX_SIZE', 20 * 1024 * 1024);   // Gmail refuses more than 25 MB, base64 included
 
 /**
  * Returns the backups as [filename => timestamp], latest first.
@@ -36,16 +39,17 @@ function isBackupDue() {
 }
 
 /**
- * Creates a backup if the last one is too old. Never throws: a failure must not break the page.
+ * Creates a backup if the last one is too old, and emails the latest backup if it was not yet.
+ * Never throws: a failure must not break the page.
  */
 function backupIfDue() {
-    if(!isBackupDue()) return;
-
     $lockFile = BACKUP_PATH . 'backup.lock';
-    if(is_file($lockFile) && time() - filemtime($lockFile) < BACKUP_RETRY_DELAY) return;
+    $create = isBackupDue() && !(is_file($lockFile) && time() - filemtime($lockFile) < BACKUP_RETRY_DELAY);
+    if(!$create && !isBackupMailPending()) return;
 
     // Send the page first, and release the session, so that the visitor does not wait for the backup
     ignore_user_abort(true);
+    @set_time_limit(120);
     if(session_status() == PHP_SESSION_ACTIVE) session_write_close();
     while(ob_get_level() > 0) ob_end_flush();
     flush();
@@ -60,7 +64,7 @@ function backupIfDue() {
     // Another visitor may have started, or even finished, the backup in the meantime
     if(flock($lock, LOCK_EX | LOCK_NB)) {
         clearstatcache();
-        if(isBackupDue()) {
+        if($create && isBackupDue()) {
             touch($lockFile);
             try {
                 createBackup();
@@ -69,9 +73,74 @@ function backupIfDue() {
                 error_log('Backup: ' . $e->getMessage());
             }
         }
+        if(isBackupMailPending()) mailLatestBackup();
         flock($lock, LOCK_UN);
     }
     fclose($lock);
+}
+
+function readBackupMailState() {
+    $state = @json_decode(@file_get_contents(BACKUP_MAIL_STATE), true);
+    return is_array($state) ? $state : [];
+}
+
+/**
+ * True when the latest backup was not emailed yet, and the last try is old enough.
+ */
+function isBackupMailPending() {
+    $settings = getMailSettings();
+    if(!$settings || !$settings['to']) return false;
+
+    $backups = listBackups();
+    if(!$backups) return false;
+
+    $state = readBackupMailState();
+    return ($state['sent'] ?? '') !== array_key_first($backups)
+        && time() - ($state['tried'] ?? 0) >= BACKUP_RETRY_DELAY;
+}
+
+/**
+ * Emails the latest backup to MAIL_TO. Returns null on success, or the reason of the failure.
+ */
+function mailLatestBackup() {
+    $settings = getMailSettings();
+    if(!$settings || !$settings['to']) return 'not_configured';
+
+    $backups = listBackups();
+    if(!$backups) return 'no_backup';
+    $filename = array_key_first($backups);
+    $date = $backups[$filename];
+
+    // Saved before trying, so that a try that never ends does not start again on every page load
+    $state = readBackupMailState();
+    $state['tried'] = time();
+    $state['error'] = null;
+    @file_put_contents(BACKUP_MAIL_STATE, json_encode($state), LOCK_EX);
+
+    try {
+        $content = @file_get_contents(BACKUP_PATH . $filename);
+        if($content === false) throw new Exception('unable to read ' . $filename);
+        if(strlen($content) > BACKUP_MAIL_MAX_SIZE) throw new Exception('the backup is too big to be emailed, download it from the site');
+
+        sendMail($settings, $settings['to'], 'Sauvegarde Kfet du ' . date('d/m/Y', $date),
+            "Bonjour,\n\n"
+            . 'Voici la sauvegarde automatique de la base de données de la Kfet, faite le ' . date('d/m/Y à H:i', $date) . " (UTC).\n\n"
+            . "Pour la restaurer : phpMyAdmin > Importer, puis choisir ce fichier (.sql.gz, inutile de le décompresser).\n"
+            . "Il contient des données personnelles : ne le transfère pas et ne le mets pas sur GitHub.\n\n"
+            . "Les sauvegardes sont aussi téléchargeables depuis le site : menu Sauvegardes.\n",
+            ['kfet_' . date('Y-m-d', $date) . '.sql.gz' => $content]);
+
+        $state['sent'] = $filename;
+        $state['sent_at'] = time();
+        $error = null;
+    } catch(Throwable $e) {
+        $error = $e->getMessage();
+        $state['error'] = $error;
+        error_log('Backup mail: ' . $error);
+    }
+
+    @file_put_contents(BACKUP_MAIL_STATE, json_encode($state), LOCK_EX);
+    return $error;
 }
 
 function removeOldBackups() {

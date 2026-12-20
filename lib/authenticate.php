@@ -4,12 +4,14 @@ session_start();
 require_once('connect.php');
 
 // Check if the data from the login form was submitted, isset() will check if the data exists.
+$fromCookie = FALSE;
 if(isset($_POST['student_number'], $_POST['password'])) {
     $student_number = $_POST['student_number'];
     $password = $_POST['password'];
 } else if(isset($_COOKIE["kfet-login"], $_COOKIE["kfet-password"]) && $_COOKIE["kfet-login"] != "" && $_COOKIE["kfet-password"] != "") {
     $student_number = $_COOKIE["kfet-login"];
     $password = $_COOKIE["kfet-password"];
+    $fromCookie = TRUE;
 } else {
     // Could not get the data that should have been sent.
     exit('Please fill both the student_number and password fields!');
@@ -61,6 +63,13 @@ if ($stmt = $connection->prepare($req)) {
 	}
 
 	// Incorrect password or student number
+	if($fromCookie) {
+		// The password changed or was reset: without this, login.php would send the same cookies here again, forever
+		setcookie("kfet-login", "", time() - 3600, "/");
+		setcookie("kfet-password", "", time() - 3600, "/");
+		header('Location: ../login.php');
+		exit();
+	}
 	header('Location: ../login.php?login_status=wrong');
 	exit();
 }

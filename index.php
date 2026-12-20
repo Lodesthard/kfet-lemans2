@@ -6,6 +6,8 @@
 
 	// Include the database connect file
 	require_once('lib/connect.php');
+	require_once('lib/asset.php');
+	require_once('lib/favorites.php');
 	$mysqli = connectToDatabase();
 
 	// Update the session variables
@@ -19,22 +21,42 @@
 			$_SESSION['bdlc_member'] = $bdlc_member;
 			$_SESSION['credit'] = $credit;
 		}
+		$stmt->close();
 	}
-	
-	function displayCategory($category) {
-		// Get all products
-		$mysqli = connectToDatabase();
 
-		$result = $mysqli->query('SELECT * FROM products WHERE category = ' . $category);
-		while($row = $result->fetch_assoc()) {
-			$actualPrice = (isset($_SESSION['bdlc_member']) && $_SESSION['bdlc_member']) ? $row['bdlc_price'] : $row['price'];
+	// Everything the page shows, in 3 queries: every query is a round trip to the database server
+	$productsByCategory = [];
+	foreach($mysqli->query('SELECT id, name, price, bdlc_price, category, image FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC) as $product) {
+		$productsByCategory[$product['category']][] = $product;
+	}
+	$events = $mysqli->query('SELECT name, image FROM events')->fetch_all(MYSQLI_ASSOC);
+	$favorites = getFavorites($mysqli, $_SESSION['id'], 4);
+	$mysqli->close();
+
+	function actualPrice($product) {
+		return (isset($_SESSION['bdlc_member']) && $_SESSION['bdlc_member']) ? $product['bdlc_price'] : $product['price'];
+	}
+
+	/**
+	 * onclick of a product: json_encode keeps the quotes of a name from breaking the JavaScript
+	 */
+	function showDetailsAction($product, $imageUrl) {
+		return htmlspecialchars('showItemDetails(' . (int) $product['id'] . ', ' . json_encode($product['name']) . ', '
+			. (float) actualPrice($product) . ', ' . json_encode(htmlspecialchars_decode($imageUrl)) . ')');
+	}
+
+	function displayCategory($category) {
+		global $productsByCategory;
+
+		foreach($productsByCategory[$category] ?? [] as $row) {
+			$image = asset('res/images/products/' . $row['image']);
 ?>
-<div class="presentation-card" id="<?php echo htmlspecialchars($row['id']); ?>" onclick="showItemDetails(<?php echo htmlspecialchars($row['id']); ?>,'<?php echo htmlspecialchars($row['name']); ?>', <?php echo htmlspecialchars($actualPrice); ?>, '<?php echo htmlspecialchars($row['image']) ?>')">
-  <img class="card-picture" id="card-picture" src="res/images/products/<?php echo htmlspecialchars($row['image']); ?>">
+<div class="presentation-card" id="<?php echo htmlspecialchars($row['id']); ?>" onclick="<?php echo showDetailsAction($row, $image); ?>">
+  <img class="card-picture" src="<?php echo $image; ?>" loading="lazy" decoding="async" alt="">
   <div class="content">
       <h4 class="card-name"><?php echo htmlspecialchars($row['name']); ?></h4>
-      <h4 class="card-subtitles">Prix unitaire: <?php echo htmlspecialchars($actualPrice); ?> €</h4>
-  </div> 
+      <h4 class="card-subtitles">Prix unitaire: <?php echo htmlspecialchars(actualPrice($row)); ?> €</h4>
+  </div>
 </div>
 <?php
 		}
@@ -44,10 +66,10 @@
 <!DOCTYPE html>
 <html>
 	<head>
-		<title>Kfet - Accueil</title>		
+		<title>Kfet - Accueil</title>
 
 		<?php include "templates/head.php"; ?>
-		<link rel="stylesheet" type="text/css" href="css/home.css" />
+		<link rel="stylesheet" type="text/css" href="<?php echo asset('css/home.css'); ?>" />
 	</head>
 
 	<body>
@@ -56,7 +78,7 @@
 	<?php include "templates/nav.php";?>
 
 	<div class="index-profile clickable" onclick="document.location.href = 'profile.php';">
-      <img class="index-profile-picture" src="res/icons/person-circle-outline.svg">
+      <img class="index-profile-picture" src="<?php echo asset('res/icons/person-circle-outline.svg'); ?>" alt="">
 
       <div class="content">
           <h4 class="index-name"><?php echo htmlspecialchars($_SESSION['username']); ?></h4>
@@ -66,16 +88,9 @@
 
 	<div id="home" class="default-linked-section linked-section">
 		<!-- Identification de l'étudiant -->
-			
+
         <!-- Evénéments à promouvoir ou des rappels! Exemple : mardi/jeudi viennoiseries, wei, etc -->
-        <?php
-
-        // Know if there is an event
-        $result = $mysqli->query('SELECT COUNT(*) FROM events');
-        $count = intval($result->fetch_array()[0]);
-
-        if($count != 0) {
-        ?>
+        <?php if(count($events) != 0) { ?>
 
 		<div class="sub-categories carousel slide carousel-dark" data-ride="carousel" id="event">
 			<h4 class="sub-categories-title">Evénements</h4><span class="menuspan" id="span-event"></span>
@@ -83,7 +98,7 @@
             <!-- Indicators -->
             <ul class="carousel-indicators">
                 <?php
-                for ($i = 0; $i < $count; $i++) {
+                for ($i = 0; $i < count($events); $i++) {
                     echo ($i == 0) ? '<li data-target="#event" data-slide-to="0" class="active"></li>' :
                         '<li data-target="#event" data-slide-to="'. $i .'"></li>';
                 }
@@ -93,18 +108,12 @@
             <!-- The slideshow -->
             <div class="carousel-inner">
                 <?php
+                    foreach($events as $i => $event) {
+                        echo ($i == 0) ? '<div class="carousel-item active">' : '<div class="carousel-item">';
 
-                    $result = $mysqli->query('SELECT * FROM events');
-                    $i = 0;
-                    while($event = $result->fetch_assoc()) {
-                        if($i == 0) {
-                            echo '<div class="carousel-item active">';
-                        } else {
-                            echo '<div class="carousel-item">';
-                        }
-
-                        $i++;
-                        echo '<img src="res/images/events/'. $event['image'] .'" alt="'. $event['name'] .'">';
+                        // Only the first picture is needed to show the page
+                        echo '<img src="' . asset('res/images/events/' . $event['image']) . '" alt="' . htmlspecialchars($event['name']) . '"'
+                            . ($i == 0 ? '' : ' loading="lazy"') . ' decoding="async">';
                         echo '</div>';
                     }
                 ?>
@@ -119,46 +128,32 @@
           </a>
 		</div>
 
-		
+
 <?php
         }   // End of the if statement for the event(s)
-
-		require_once('lib/favorites.php');
-		$favorites = getFavorites($_SESSION['id'], 4);
 
 		if(count($favorites) > 0) {
 ?>
 		<!-- La liste de mes préférés! -->
-		<div class="sub-categories">		
+		<div class="sub-categories">
 			<h4 class="sub-categories-title">J'adore ça, donnez m'en plus!</h4><span class="menuspan" id="span-like"></span>
 
 			<div class="favorites-items">
 <?php
-						foreach ($favorites as $favorite_id => $quantity) {
-							$query = 'SELECT id, image, name, price, bdlc_price, category FROM products WHERE id = ?';
-							if($stmt = $mysqli->prepare($query)) {
-								$stmt->bind_param('i', $favorite_id);
-								$stmt->execute();
-								$stmt->bind_result($id, $image, $name, $price, $bdlc_price, $category);
+			foreach ($favorites as $favorite) {
+				$image = asset('res/images/products/' . $favorite['image']);
+?>
+				<div title="<?php echo htmlspecialchars($favorite['name']); ?>" class="sub-presentation-card clickable" id="<?php echo (int) $favorite['id']; ?>" onclick="<?php echo showDetailsAction($favorite, $image); ?>">
+					<img class="card-picture" src="<?php echo $image; ?>" decoding="async" alt="">
+					<div class="content">
+						<p class="card-name"><?php echo htmlspecialchars($favorite['name']); ?></p>
+						<p class="card-subtitles"><?php echo htmlspecialchars(actualPrice($favorite)); ?>€</p>
+					</div>
+				</div>
+<?php
+			}
+?>
 
-								while ($stmt->fetch()) {
-									$actualPrice = ($_SESSION['bdlc_member']) ? $bdlc_price : $price;
-									?>
-
-									<div title="<?php echo(htmlspecialchars($name)); ?>" class="sub-presentation-card clickable" id="<?php echo $id; ?>" onclick="showItemDetails(<?php echo htmlspecialchars($id); ?>,'<?php echo htmlspecialchars($name); ?>', <?php echo htmlspecialchars($actualPrice); ?>, '<?php echo htmlspecialchars($image) ?>')">
-										<img class="card-picture" src="<?php echo 'res/images/products/' . $image ;?>">
-										<div class="content">
-											<p class="card-name"><?php echo $name;?></p>
-											<p class="card-subtitles"><?php echo $actualPrice;?>€</p>
-										</div>
-									</div>
-
-								<?php
-								}
-							}
-						}
-				?>
-	
 			</div>
 
 		</div>
@@ -170,64 +165,64 @@
 
 			<div class="row">
                 <div class="col">
-				    <img class="w-100 rounded d-block clickable" src="res/images/categories/boissons_chaudes.png"
-                         onclick="window.location = 'index.php#hot-drinks';">
+				    <img class="w-100 h-auto rounded d-block clickable" src="<?php echo asset('res/images/categories/boissons_chaudes.webp'); ?>"
+                         width="512" height="512" alt="Boissons chaudes" onclick="window.location = 'index.php#hot-drinks';">
                 </div>
                 <div class="col">
-                    <img class="w-100 rounded d-block clickable" src="res/images/categories/boissons_froides.png"
-                         onclick="window.location = 'index.php#cold-drinks';">
+                    <img class="w-100 h-auto rounded d-block clickable" src="<?php echo asset('res/images/categories/boissons_froides.webp'); ?>"
+                         width="512" height="512" alt="Boissons froides" onclick="window.location = 'index.php#cold-drinks';">
                 </div>
             </div>
 			<div class="row">
                 <div class="col">
-                    <img class="w-100 rounded d-block clickable" src="res/images/categories/snacks.png"
-                         onclick="window.location = 'index.php#snacks';">
+                    <img class="w-100 h-auto rounded d-block clickable" src="<?php echo asset('res/images/categories/snacks.webp'); ?>"
+                         width="512" height="512" alt="Snacks" onclick="window.location = 'index.php#snacks';">
                 </div>
                 <div class="col">
-                    <img class="w-100 rounded d-block clickable" src="res/images/categories/formules.png"
-                         onclick="window.location = 'index.php#formules';">
+                    <img class="w-100 h-auto rounded d-block clickable" src="<?php echo asset('res/images/categories/formules.webp'); ?>"
+                         width="512" height="512" alt="Formules" onclick="window.location = 'index.php#formules';">
                 </div>
-			</div>		
+			</div>
 		</div>
 	</div>
 
 	<div id="shop">
 		<div id="hot-drinks" class="linked-section">
 			<div class="return-button clickable" onclick="window.location = 'index.php#';">
-				<i class="fas fa-undo-alt"></i><p>Retour vers le menu</p>
+				<?php echo icon('back'); ?><p>Retour vers le menu</p>
 			</div>
 
 			<div class="header">
 	            <h1>Les boissons chaudes</h1>
 	        </div>
-	   	
+
 	        <?php displayCategory(0); ?>
 		</div>
 		<div id="cold-drinks" class="linked-section">
 			<div class="return-button clickable" onclick="window.location = 'index.php#';">
-				<i class="fas fa-undo-alt"></i><p>Retour vers le menu</p>
+				<?php echo icon('back'); ?><p>Retour vers le menu</p>
 			</div>
 
 			<div class="header">
 	            <h1>Les boisons froides</h1>
 	        </div>
-	  	
+
 	  	    <?php displayCategory(1); ?>
 	  </div>
 		<div id="snacks" class="linked-section">
 			<div class="return-button clickable" onclick="window.location = 'index.php#';">
-				<i class="fas fa-undo-alt"></i><p>Retour vers le menu</p>
+				<?php echo icon('back'); ?><p>Retour vers le menu</p>
 			</div>
 
 			<div class="header">
 	            <h1>Les trucs à grignoter</h1>
             </div>
-	   
+
 	   	    <?php displayCategory(2); ?>
 		</div>
 		<div id="formules" class="linked-section">
 			<div class="return-button clickable" onclick="window.location = 'index.php#';">
-				<i class="fas fa-undo-alt"></i><p>Retour vers le menu</p>
+				<?php echo icon('back'); ?><p>Retour vers le menu</p>
 			</div>
 
 			<div class="header">
@@ -239,7 +234,7 @@
     </div>
 
 	</div>
-	
+
 	<div class="modal fade" id="item-details">
 		<div class="modal-dialog modal-dialog-centered">
 			<div class="modal-content">
@@ -250,18 +245,18 @@
         	</button>
 				</div>
 				<div class="modal-body p-4">
-					<img id="item-details-src" class="img-fluid" onerror="cantLoadImg(this)">
+					<img id="item-details-src" class="img-fluid" onerror="cantLoadImg(this)" alt="">
 					<hr>
 					<h5>Prix à l'unité : <span id="item-details-price">0.4€</span> €</h5>
 
 					<div class="container mt-4">
 						<div class="row justify-content-around">
-							<button id="item-details-remove" type="button" class="btn btn-primary btn-round">
-								<i class="fas fa-minus"></i>
+							<button id="item-details-remove" type="button" class="btn btn-primary btn-round" aria-label="Un de moins">
+								<?php echo icon('minus'); ?>
 							</button>
 							<h4 id="item-details-quantity">1</h4>
-							<button id="item-details-add" type="button" class="btn btn-primary btn-round">
-								<i class="fas fa-plus"></i>
+							<button id="item-details-add" type="button" class="btn btn-primary btn-round" aria-label="Un de plus">
+								<?php echo icon('plus'); ?>
 							</button>
 						</div>
 						<div class="row justify-content-center">
@@ -269,7 +264,7 @@
 						</div>
 					</div>
 				</div>
-			</div>	
+			</div>
 		</div>
 	</div>
 
@@ -277,7 +272,7 @@
 		<div class="modal-dialog modal-dialog-centered">
 			<div class="modal-content">
 				<div class="modal-header">
-					<h3 class="modal-title" id="item-details-name">Panier</h3>
+					<h3 class="modal-title">Panier</h3>
 					<button type="button" class="close" data-dismiss="modal" onmouseup="toggleShop()">
           	            <span>&times;</span>
         	        </button>
@@ -289,46 +284,44 @@
 					</form>
 					<h5 class="float-right mt-3 mr-2">Prix total : <span id="order-summary-total" class="font-weight-bold"></span> €</h5>
 
-                    <button class="float-right mr-2 btn-outline-secondary btn-sm btn" onclick="cancelOrder()">Annuler la commande</button>
+                    <button id="cancel-order" class="float-right mr-2 btn-outline-secondary btn-sm btn" onclick="cancelOrder()">Annuler la commande</button>
+
+					<p id="order-progress" class="clearfix pt-3 mb-0 text-center font-weight-bold" style="display: none" role="status"></p>
                 </div>
-			</div>	
+			</div>
 		</div>
 	</div>
 
 	<div class="shoping-cart clickable">
 		<div class="icon" onmouseup="toggleShop()">
-			<span class="fa-layers fa-fw">
-		    <i id="cart-icon" class="fas fa-shopping-cart"></i>
-		    <span class="fa-layers-counter" id="cart-number-item"></span>
-		  </span>
+			<span class="icon-inner" id="cart-icon"><?php echo icon('cart'); ?></span>
+			<span class="cart-counter" id="cart-number-item"></span>
 		</div>
 
 		<div class="icon icon-check" id="check-icon" onmouseup="submitForm()">
-			<span id="" class="fa-layers fa-fw">
-		    <i class="fas fa-check" id="shopping-cart"></i>
-		  </span>
+			<span class="icon-inner"><?php echo icon('check'); ?></span>
 		</div>
-	</div>	
+	</div>
 
-	
 
-<script type="text/javascript" src="js/linked_sections.js"></script>
-<script type="text/javascript" src="js/shopping.js"></script>
-<script src="js/status_message.js"></script>
+
+<script src="<?php echo asset('js/linked_sections.js'); ?>"></script>
+<script src="<?php echo asset('js/shopping.js'); ?>"></script>
+<script src="<?php echo asset('js/status_message.js'); ?>"></script>
 <script type="text/javascript">
 	addStatusMessage('command', {
         'cacolac_1' : 'T\'as vraiment pris un cacolac ??!!!',
         'cacolac_2' : 'Cacolac = meilleure boisson <3',
         'success_order' : 'Commande passée avec succès !',
-        'database_error_1' : 'Il y a eu un problème avec la base de donnée ... (1)',
-        'database_error_2' : 'Il y a eu un problème avec la base de donnée ... (2)',
-        'database_error_3' : 'Il y a eu un problème avec la base de donnée ... (3)',
-        'database_error_4' : 'Il y a eu un problème avec la base de donnée ... (4)',
-        'database_error_5' : 'Il y a eu un problème avec la base de donnée ... (5)',
-        'database_error_6' : 'Il y a eu un problème avec la base de donnée ... (6)',
+        'already_ordered' : 'Cette commande avait déjà été enregistrée lors d\'un essai précédent : elle n\'a été payée qu\'une seule fois. Vérifie dans « Mes Commandes ».',
+        'database_error_1' : 'Il y a eu un problème avec la base de donnée ... (1) Rien n\'a été payé.',
+        'database_error_2' : 'Il y a eu un problème avec la base de donnée ... (2) Rien n\'a été payé.',
         'not_enough_money' : 'Il semble que vous soyez trop pauvre ! Demandez à un.e barista de vous rajouter de l\'argent.',
         'invalid' : 'La commande contient un produit ou une quantité invalide ...',
-        'empty_order' : 'Vous venez vraiment de passer une commande avec rien ?!! --\''
+        'empty_order' : 'Vous venez vraiment de passer une commande avec rien ?!! --\'',
+        'session_expired' : 'Ta session a expiré : recharge la page pour te reconnecter. Rien n\'a été payé, ton panier est gardé.',
+        'offline' : 'Impossible de joindre le serveur, la connexion est trop mauvaise. Ton panier est gardé : réessaie, la commande ne sera jamais payée deux fois.',
+        'unexpected' : 'Le serveur a répondu de façon inattendue. La page va se recharger : ton panier est gardé, et la commande ne sera jamais payée deux fois.'
     })
 </script>
 </body>

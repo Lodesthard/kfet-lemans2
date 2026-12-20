@@ -22,6 +22,7 @@
       <hr>
       <a href="recharge_account.php"><li>Recharger un compte</li></a>
       <a href="add_user.php"><li>Ajouter une nouvelle personne</li></a>
+      <a href="reset_password.php"><li>Réinitialiser un mot de passe</li></a>
       <a href="observe_commands.php"><li>Historique des commmandes</li></a>
 
       <!--Pour le boss-->
@@ -46,7 +47,7 @@
     </ul>
   </div>
   <a href="index.php">
-    <img class="logo" src="res/icon.svg" alt="Logo de la KFET">
+    <img class="logo" src="<?php echo asset('res/icon.svg'); ?>" alt="Logo de la KFET">
   </a>
   <span id="navspan"></span>
 </nav>

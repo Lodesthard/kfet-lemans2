@@ -32,6 +32,13 @@ jobs:
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_NAME: ${{ secrets.DB_NAME }}
+          # Optional: the weekly backup is emailed when they are set (lib/mail.php)
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
         run: |
           for name in DB_HOST DB_USER DB_PASSWORD DB_NAME; do
             if [ -z "${!name}" ]; then
@@ -40,6 +47,11 @@ jobs:
             fi
           done
           printf 'HOST=%s\nUSER=%s\nPASS=%s\nNAME=%s\n' "$DB_HOST" "$DB_USER" "$DB_PASSWORD" "$DB_NAME" > database_logs.txt
+          printf 'SMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\nSMTP_FROM=%s\nMAIL_TO=%s\n' \
+            "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASS" "$SMTP_FROM" "$MAIL_TO" >> database_logs.txt
+          if [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ] || [ -z "$MAIL_TO" ]; then
+            echo "::warning::SMTP_USER, SMTP_PASS or MAIL_TO is missing: the backups will not be emailed"
+          fi
 
       - name: Install lftp
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp

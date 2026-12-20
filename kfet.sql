@@ -28,7 +28,7 @@ CREATE TABLE `baristas` (
   `class` char(255) NOT NULL DEFAULT '',
   `photo` char(255) NOT NULL DEFAULT 'undefined.jpg',
   PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=61 DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB AUTO_INCREMENT=61 DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -53,7 +53,7 @@ CREATE TABLE `events` (
   `name` varchar(50) NOT NULL,
   `image` varchar(255) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -77,8 +77,9 @@ CREATE TABLE `item_orders` (
   `order_id` int NOT NULL,
   `product_id` int NOT NULL,
   `quantity` int NOT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=2799 DEFAULT CHARSET=utf8mb3;
+  PRIMARY KEY (`id`),
+  KEY `order_id` (`order_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2799 DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -102,8 +103,9 @@ CREATE TABLE `orders` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` int NOT NULL,
   `datetime` datetime NOT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=2217 DEFAULT CHARSET=utf8mb3;
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2217 DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -117,6 +119,22 @@ INSERT INTO `orders` VALUES (122,1,'2022-02-24 09:58:23'),(121,61,'2022-02-24 08
 UNLOCK TABLES;
 
 --
+-- Table structure for table `processed_requests`
+--
+
+DROP TABLE IF EXISTS `processed_requests`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `processed_requests` (
+  `token` char(32) NOT NULL COMMENT 'Random id sent with an order or a recharge, so that a request sent twice is only done once',
+  `user_id` int NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`token`),
+  KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `products`
 --
 
@@ -128,10 +146,11 @@ CREATE TABLE `products` (
   `name` varchar(255) NOT NULL,
   `price` decimal(10,2) NOT NULL DEFAULT '0.00',
   `bdlc_price` decimal(10,2) NOT NULL DEFAULT '0.00',
-  `category` tinyint NOT NULL COMMENT '[0 = boisson chaude | 1 = boisson froide | 2 = snack]',
+  `category` tinyint NOT NULL COMMENT '[0 = boisson chaude | 1 = boisson froide | 2 = snack | 3 = formule]',
   `image` varchar(255) NOT NULL DEFAULT 'undefined.jpg',
-  PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=81 DEFAULT CHARSET=utf8mb3;
+  PRIMARY KEY (`id`),
+  KEY `category` (`category`)
+) ENGINE=InnoDB AUTO_INCREMENT=81 DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -160,8 +179,9 @@ CREATE TABLE `users` (
   `auth_level` tinyint NOT NULL DEFAULT '0' COMMENT '[0 = basic user | 1 = barista | 2 = admin]',
   `credit` decimal(10,2) NOT NULL DEFAULT '0.00',
   `activated` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Boolean',
-  PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=242 DEFAULT CHARSET=utf8mb3;
+  PRIMARY KEY (`id`),
+  KEY `student_number` (`student_number`)
+) ENGINE=InnoDB AUTO_INCREMENT=242 DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

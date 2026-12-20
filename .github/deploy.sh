@@ -12,8 +12,10 @@ marker='.deployed-commit'
 stage="$(mktemp -d)"
 script="$(mktemp)"
 
-# Never uploaded
+# Never uploaded from git. database_logs.txt is added later, with the credentials of production:
+# without this line, deleting it from git would also delete it from the server.
 excluded=(
+  ':(exclude)database_logs.txt'
   ':(exclude,glob)**/.git*' ':(exclude).github' ':(exclude).claude' ':(exclude)apache' ':(exclude)ssl'
   ':(exclude)CLAUDE.md' ':(exclude)README.md' ':(exclude)LICENSE' ':(exclude)php.ini'
   ':(exclude)Dockerfile' ':(exclude)docker-compose.yml' ':(exclude,glob)**/*.sql'
@@ -57,6 +59,14 @@ fi
 
 list_changed | xargs -0 -r cp --parents -t "$stage"
 cp database_logs.txt "$stage"   # Written by the workflow, so git does not know its content
+
+# The structure of the tables, without the data, which must never be public (.htaccess also hides the file).
+# lib/schema.php brings the database in line with it after each deployment. Sent every time: it is small.
+awk '/^CREATE TABLE/ { keep = 1 } keep { print } keep && /^\).*;$/ { keep = 0; print "" }' kfet.sql > "$stage/kfet.sql"
+if ! grep -q '^CREATE TABLE' "$stage/kfet.sql" || grep -q '^INSERT' "$stage/kfet.sql"; then
+  echo '::error::Unable to extract the structure of kfet.sql'
+  exit 1
+fi
 echo "$(find "$stage" -type f | wc -l) files to upload"
 
 # The server seems to rewrite the images that it receives, so their size changes. Meanwhile they are

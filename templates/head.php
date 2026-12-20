@@ -28,23 +28,22 @@
 <meta name="author" content="Tom De Pasquale, Aksel Vaillant">
 
 <!--General Librairies-->
-
-	<!--Icons for menu-->
-	<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css" integrity="sha384-DyZ88mC6Up2uqS4h/KRgHuoeGwBcD4Ng9SiP4dIRy0EXTlnuz47vAwmeGwVChigm" crossorigin="anonymous">
-
-    <!-- jQuery library v3.5.1 -->
-	<script src="plugins/jQuery-3.5.1/jquery.min.js"></script>
+<?php
+	// Every file is local and versioned, so the browser keeps it and does not ask again (.htaccess).
+	// Font Awesome came from another server, which cost one more connection on a bad network: see icon() in lib/asset.php
+	require_once(__DIR__ . '/../lib/asset.php');
+?>
+	<!-- jQuery library v3.5.1 -->
+	<script src="<?php echo asset('plugins/jQuery-3.5.1/jquery.min.js'); ?>"></script>
 
 	<!-- Popper JS v1.16 -->
-	<script src="plugins/Popper-1.16/popper.min.js"></script>
+	<script src="<?php echo asset('plugins/Popper-1.16/popper.min.js'); ?>"></script>
 
-	<!--Bootstrap 4 CDN-->
-
-		<!-- Latest compiled and minified CSS -->
-		<link rel="stylesheet" href="plugins/Bootstrap-4.5.2/css/bootstrap.min.css">
-
-		<!-- Latest compiled JavaScript -->
-		<script src="plugins/Bootstrap-4.5.2/js/bootstrap.min.js"></script>
+	<!-- Bootstrap 4 -->
+	<link rel="stylesheet" href="<?php echo asset('plugins/Bootstrap-4.5.2/css/bootstrap.min.css'); ?>">
+	<script src="<?php echo asset('plugins/Bootstrap-4.5.2/js/bootstrap.min.js'); ?>"></script>
 
 	<!--Contains our CSS with the menu, buttons, etc-->
-	<link rel="stylesheet" type="text/css" href="css/global.css" />
+	<link rel="stylesheet" type="text/css" href="<?php echo asset('css/theme.css'); ?>" />
+	<link rel="stylesheet" type="text/css" href="<?php echo asset('css/typography.css'); ?>" />
+	<link rel="stylesheet" type="text/css" href="<?php echo asset('css/global.css'); ?>" />

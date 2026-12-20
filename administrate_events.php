@@ -12,9 +12,9 @@
 
     <title>Administrer les produits</title>
 
-    <script src="js/administrate.js"></script>
-    <script src="js/administrate_events.js"></script>
-    <link rel="stylesheet" type="text/css" href="css/administrate.css"/>
+    <script src="<?php echo asset('js/administrate.js'); ?>"></script>
+    <script src="<?php echo asset('js/administrate_events.js'); ?>"></script>
+    <link rel="stylesheet" type="text/css" href="<?php echo asset('css/administrate.css'); ?>"/>
 </head>
 <body>
 
