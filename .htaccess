@@ -11,7 +11,7 @@ RedirectMatch 404 /Dockerfile
 RedirectMatch 404 /docker-compose.yml
 RedirectMatch 404 /php.ini
 RedirectMatch 404 ^/backups/
-RedirectMatch 404 /\.deployed-commit
+RedirectMatch 404 /\.deploy
 
 # --- Speed, for the bad connection of the Kfet ---
 # Each block only applies if the host has the module, so a missing module never breaks the site.

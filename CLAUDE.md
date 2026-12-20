@@ -21,7 +21,7 @@ Plain PHP 8 + mysqli, jQuery and Bootstrap 4. No framework, Composer, npm or bui
 - Schema changes: edit the `CREATE TABLE` of `kfet.sql`. `lib/schema.php` applies them on the first connection after a deployment (add/modify only, never drop; strict mode refuses data loss). `deploy.sh` uploads kfet.sql without its INSERT lines. State and errors in `backups/schema.state`, shown on `administrate_backups.php`
 - Never commit a database dump: the GitHub repository is public
 - Every push on `main` deploys, even a documentation change. Only the files changed since the commit in `htdocs/.deployed-commit` are sent; without that file, all of them are (about 10 min).
-- The FTP server drops connections, and seems to rewrite PNG/JPG files after upload: error 553 = file locked for a while, and remote sizes cannot be compared
+- The FTP server drops connections, and seems to rewrite PNG/JPG files after upload: error 553 = file locked for a while, and remote sizes cannot be compared. Files still locked after 5 passes are listed in `htdocs/.deploy-pending` and sent again by the next deployment
 - The log of a deployment is only readable once it is finished (`gh run view <id> --log`): a silent run is not a stuck run
 - A PHP page cannot be checked with curl or from a workflow: InfinityFree answers with a JavaScript challenge, so use a browser
 
